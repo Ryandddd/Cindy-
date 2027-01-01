@@ -245,7 +245,7 @@ textarea.field{min-height:120px;font-size:13px;font-family:ui-monospace,Menlo,mo
 .kpi{padding:12px 14px}
 .kpis .kpi .num{font-size:40px}
 /* workout mode: while a workout is running, show only what you need */
-body.wo #banner,body.wo #weekcard,body.wo .mnote,body.wo .mtop,body.wo .undo [data-act=manual],body.wo .head .sub{display:none}
+body.wo #banner,body.wo #weekcard,body.wo .mnote,body.wo .mtop,body.wo .undo [data-act=manual],body.wo #runinst,body.wo #skipw,body.wo #sugg,body.wo .head .sub{display:none}
 body.wo #v-today{gap:10px}
 body.wo .head{padding-top:2px}
 body.wo .head h1{font-size:26px}
@@ -264,6 +264,8 @@ body.wo .rounds .big .num{font-size:56px}
 body.wo .plus{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:5;min-height:84px}
 body.wo .undo{justify-content:center}
 
+.ver{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 8px}.ver .note{text-align:center}
+
 </style>
 </head>
 <body>
@@ -275,6 +277,7 @@ body.wo .undo{justify-content:center}
   </div>
   <div class="card mcard" id="mcard"></div>
   <div id="banner"></div>
+  <div id="sugg"></div>
   <div class="card week" id="weekcard"></div>
 
   <div class="card timer">
@@ -302,6 +305,8 @@ body.wo .undo{justify-content:center}
     <button class="btn sm" data-act="minus" id="minus">&minus;1 round</button>
     <button class="btn sm" data-act="manual">Log a past workout</button>
   </div>
+  <button class="btn" id="runinst" data-act="runinst">Run instead of this workout</button>
+  <button class="btn sm" id="skipw" data-act="skip" style="align-self:center">Skip this workout</button>
 </section>
 
 <section id="v-stats" class="view" hidden></section>
@@ -368,7 +373,7 @@ const PULL=['pu','ch','ng','wd','tp','cb','wp'], PUSH=['ps','fe','pz','dm','pk',
 const SLOTS=[
  {k:'Pull',warm:'Warm-up (about 5 min, not part of the 20): arm circles, 8 scapular pull-ups, 10 push-ups, 10 air squats.'},
  {k:'Barbell',warm:'Warm-up (about 5 min, not part of the 20): jog in place 2 min, then 5 deadlifts, 5 front squats and 5 presses with an empty bar. Set the rack safety arms before you start.'},
- {k:'Run',warm:'Warm-up (about 5 min, not part of the 20): 3 min easy jog, leg swings, 10 air squats. Bad weather? Swap each 100 m of running for 20 jumping jacks.'},
+ {k:'Burner',warm:'Warm-up (about 5 min, not part of the 20): 2 min of jumping jacks, 10 hip hinges, 10 air squats, 5 inchworms.'},
  {k:'DB + KB',warm:'Warm-up (about 5 min, not part of the 20): 2 min of jumping jacks, 10 hip hinges, 8 light swings, 8 push-ups.'},
  {k:'Mix',warm:'Warm-up (about 5 min, not part of the 20): 2 min of jumping jacks, 5 inchworms, 10 air squats, 5 scapular pull-ups.'}
 ];
@@ -393,15 +398,15 @@ const TPL=[
   {t:'Bench, pull, squat',m:[[['bpn'],8,10,85,135],[['pu','ch','ng','wd'],5,9],[['as','js'],20,30]]},
   {t:'Thruster, deadlift, sit-up',m:[[['thr'],5,8,65,95],[['dl'],6,8,115,165],[['si'],15,25]]}
  ],
- [ // Run
-  {t:'Run, push, squat',m:[[['run'],200,400],[PUSH,10,18],[['as','js'],15,25]]},
-  {t:'Run, burpee, core',m:[[['run'],200,400],[['bu'],4,8],[CORE,10,16]]},
-  {t:'Run, pull, lunge',m:[[['run'],200,300],[PULL,4,8],[['lg','su'],10,16]]},
-  {t:'Run, push, swing',m:[[['run'],300,400],[PUSH,12,20],[['ks'],12,20]]},
-  {t:'Run, swing, squat',m:[[['run'],200,400],[['ks'],15,25],[SQ,12,22]]},
-  {t:'Run, press, squat',m:[[['run'],200,300],[['dp'],8,12],[['gs','as'],12,20]]},
-  {t:'Run, climbers, dips',m:[[['run'],400,400],[['mc'],16,28],[['bd'],8,14]]},
-  {t:'Run, pull, burpee',m:[[['run'],200,400],[PULL,4,7],[['bu'],4,8]]}
+ [ // Burner (no running: runs are logged with Run instead)
+  {t:'Burpee, squat, core',m:[[['bu'],5,9],[SQ,15,25],[CORE,10,16]]},
+  {t:'Climbers, push, lunge',m:[[['mc'],16,28],[PUSH,10,18],[['lg','su'],10,16]]},
+  {t:'Swing, burpee, pull',m:[[['ks'],15,25],[['bu'],4,8],[PULL,4,8]]},
+  {t:'Jump squat, push, V-up',m:[[['js','as'],15,25],[PUSH,10,18],[['vu','si'],10,18]]},
+  {t:'Thruster, core, dips',m:[[['dt'],8,12],[CORE,10,16],[['bd'],8,14]]},
+  {t:'Step-up, swing, push',m:[[['su'],10,16],[['ks'],12,20],[PUSH,10,18]]},
+  {t:'Burpee, row, squat',m:[[['bu'],4,8],[['ir','dr'],8,12],[['gs','as'],12,20]]},
+  {t:'Climbers, swing, pull',m:[[['mc'],16,28],[['ks'],12,20],[PULL,4,7]]}
  ],
  [ // DB + KB
   {t:'Press, row, goblet squat',m:[[['dp'],8,12],[['dr'],8,12],[['gs','dt'],10,16]]},
@@ -429,7 +434,7 @@ function wkInfo(w){
   w=clamp(Math.round(w)||1,1,TOTAL);
   const week=Math.floor((w-1)/PER_WEEK)+1, day=(w-1)%PER_WEEK;
   const year=Math.ceil(week/52), wkInBlock=((week-1)%4)+1;
-  return {w,week,day,year,wkInBlock,weekInYear:((week-1)%52)+1,deload:wkInBlock===4,testWeek:week%12===0,phase:YEARS[year-1]};
+  return {w,week,day,year,wkInBlock,weekInYear:((week-1)%52)+1,deload:wkInBlock===4,testWeek:false,phase:YEARS[year-1]};
 }
 function fmtLoad(l){return l?l+' lb':''}
 function mkMove(id,reps,lb){const L=LIB[id];return{id,name:L.n,c:L.c,u:L.u,reps,lb:lb||0}}
@@ -442,9 +447,6 @@ const CINDY_DEF=cindyWorkout(0,{w:0,week:0,day:0,year:0,wkInBlock:0,weekInYear:0
 function getWorkout(w,off){
   const info=wkInfo(w);w=info.w;off=off||0;
   if(info.day===0&&(info.week===1||info.deload))return cindyWorkout(w,info,info.week===1?'Baseline':'Monthly test');
-  if(info.day===2&&info.testWeek)
-    return Object.assign({},info,{title:'Engine test: 400 m laps',slot:SLOTS[2].k,kind:'Test',cindy:false,
-      blurb:'Run as many 400 m laps as you can in 20 minutes. Each lap is one round.',warm:SLOTS[2].warm,moves:[mkMove('run',400)]});
   const slot=info.day, list=TPL[slot], tpl=list[(info.week-1+slot*3)%list.length];
   const p=clamp((info.week-1)/(WEEKS-1)+(info.wkInBlock===2?.02:info.wkInBlock===3?.04:0),0,1);
   const moves=tpl.m.map((sp,i)=>{
@@ -471,10 +473,15 @@ function sessionTotals(wk,rounds,part){
   return t}
 const scoreOf=s=>s.rounds+(s.f||0);
 function fmtScore(s){
+  if(s.run)return fmtMi(s.mi)+' mi';
   const n=(s.part||[]).reduce((a,v,i)=>a+v,0);const wk=wkFor(s.w);
   let reps=0,any=false;wk.moves.forEach((m,i)=>{const v=(s.part||[])[i]||0;if(v>0)any=true;if(m.u==='r')reps+=v});
   return s.rounds+(reps>0?'+'+reps:any?'+':'')}
-const isCindy=s=>!s.w||wkFor(s.w).cindy;
+const isCindy=s=>!s.run&&(!s.w||wkFor(s.w).cindy);
+const MI=1609.344;
+const fmtMi=m=>{const v=Math.round(m*100)/100;return Number.isInteger(v)?String(v):v.toFixed(2).replace(/0$/,'')};
+function buildRun(o){const mi=clamp(Math.round((+o.mi||0)*4)/4,0.25,100),min=clamp(Math.round(+o.min||0),0,999);
+  return{id:o.id,date:o.date,w:0,run:1,mi,min,rounds:0,part:[],scaled:false,ts:o.ts||0,f:0,t:{pull:0,push:0,squat:0,reps:0,run:Math.round(mi*MI),lb:0,bwr:0}}}
 function totals(list){const t={pull:0,push:0,squat:0,reps:0,run:0,lb:0,bwr:0,rounds:0,sessions:list.length};
   for(const s of list){const x=s.t||{};t.pull+=x.pull||0;t.push+=x.push||0;t.squat+=x.squat||0;t.reps+=x.reps||0;t.run+=x.run||0;t.lb+=x.lb||0;t.bwr+=x.bwr||0;t.rounds+=s.rounds}return t}
 function bestOf(list){let b=null;for(const s of list){if(!b||scoreOf(s)>scoreOf(b))b=s}return b}
@@ -489,6 +496,7 @@ function cleanSessions(arr){
   if(!Array.isArray(arr))return null;const out=[];
   for(const s of arr){
     if(!s||typeof s.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date))continue;
+    if(s.run){if(!(Number(s.mi)>0))continue;out.push(buildRun({id:String(s.id||Math.random().toString(36).slice(2)).slice(0,24),date:s.date,mi:s.mi,min:s.min,ts:Number(s.ts)||0}));continue}
     const r=Math.floor(Number(s.rounds));if(!(r>=0&&r<=99))continue;
     let w=Math.floor(Number(s.w))||0;if(w<0||w>TOTAL)w=0;
     let part=Array.isArray(s.part)?s.part:(s.extra?partial(Number(s.extra)||0):[]);
@@ -496,6 +504,13 @@ function cleanSessions(arr){
     if(s.t&&typeof s.t==='object')for(const k of ['pull','push','squat','reps','run','lb','bwr']){const v=Number(s.t[k]);if(v>=0&&v<1e6)b.t[k]=v}
     out.push(b)}
   return out}
+const SG_HI=9, SG_LO=4; /* reps per minute over 20 min: above = felt easy, below = felt heavy (my estimates) */
+function barbellSuggest(list,handled){
+  const q=list.filter(s=>s.w>0&&!s.run&&!s.scaled&&s.ts>(handled||0)).filter(s=>{const wk=wkFor(s.w);return wk.slot==='Barbell'&&wk.kind!=='Lighter week'}).sort((a,b)=>a.ts-b.ts).slice(-2);
+  if(q.length<2)return null;
+  const rpm=q.map(s=>((s.t&&s.t.reps)||0)/20);
+  const dir=rpm.every(r=>r>=SG_HI)?1:rpm.every(r=>r<=SG_LO)?-1:0;
+  return dir?{dir,ts:Math.max(q[0].ts,q[1].ts),scores:q.map(s=>fmtScore(s))}:null}
 function timerView(T,now){
   if(T.phase==='idle')return{label:'Ready',text:'20:00',prog:0,countdown:false};
   const el=T.phase==='run'?now-T.startAt:T.pausedEl;
@@ -510,13 +525,15 @@ function timerView(T,now){
 (function(){
 const $=id=>document.getElementById(id);
 const KEY='cindy.sessions.v1', TKEY='cindy.timer.v1', PKEY='cindy.program.v1';
-let sessions=[]; let T={phase:'idle',startAt:0,pausedEl:0,rounds:0,w:1}; let P={next:1,off:0,bw:0}; let PV={week:1};
+let sessions=[]; let T={phase:'idle',startAt:0,pausedEl:0,rounds:0,w:1}; let P={next:1,off:0,bw:0,mg:0,sg:0,bk:0,bs:0,sk:[]}; let PV={week:1};
 let storageOK=true;
+const APP_VERSION=+'11'||0; let UPD=0;
 function load(){
   try{const a=cleanSessions(JSON.parse(localStorage.getItem(KEY)||'[]'));if(a)sessions=a}catch(e){storageOK=false}
   try{const t=JSON.parse(localStorage.getItem(TKEY)||'null');if(t&&['idle','run','pause','done'].includes(t.phase))T={phase:t.phase,startAt:+t.startAt||0,pausedEl:+t.pausedEl||0,rounds:clamp(+t.rounds||0,0,99),w:clamp(+t.w||1,1,TOTAL)}}catch(e){}
-  try{const p=JSON.parse(localStorage.getItem(PKEY)||'null');if(p)P={next:clamp(+p.next||1,1,TOTAL),off:clamp(Math.round((+p.off||0)/5)*5,-40,60),bw:clamp(Math.round((+p.bw||0)/5)*5,0,500)}}catch(e){}
+  try{const p=JSON.parse(localStorage.getItem(PKEY)||'null');if(p)P={next:clamp(+p.next||1,1,TOTAL),off:clamp(Math.round((+p.off||0)/5)*5,-40,60),bw:clamp(Math.round((+p.bw||0)/5)*5,0,500),mg:clamp(Math.round(+p.mg||0),0,100),sg:+p.sg||0,bk:+p.bk||0,bs:+p.bs||0,sk:cleanSk(p.sk)}}catch(e){}
   PV.week=wkInfo(P.next).week}
+const cleanSk=a=>Array.isArray(a)?[...new Set(a.map(Number).filter(n=>n>=1&&n<=TOTAL&&Number.isInteger(n)))].slice(0,TOTAL):[];
 function saveS(){try{localStorage.setItem(KEY,JSON.stringify(sessions))}catch(e){storageOK=false}}
 function saveT(){try{localStorage.setItem(TKEY,JSON.stringify(T))}catch(e){}}
 function saveP(){try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}}
@@ -531,13 +548,21 @@ let toastT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add(
 const curW=()=>T.phase==='idle'?P.next:T.w;
 const curWk=()=>wkFor(curW(),P.off);
 
+/* version + update check: the newest 'twenty-vN' cache the service worker has installed */
+const verHTML=()=>`<div class="ver"><p class="note">Twenty v${APP_VERSION}${UPD>APP_VERSION?' &middot; v'+UPD+' is ready':' &middot; up to date'}</p>${UPD>APP_VERSION&&T.phase==='idle'?'<button class="btn sm" data-act="reload">Reload to update</button>':''}</div>`;
+async function checkUpdate(){
+  try{if(!window.caches)return;
+    if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}
+    const ks=await caches.keys();const n=Math.max(0,...ks.map(k=>{const m=/^twenty-v(\d+)$/.exec(k);return m?+m[1]:0}));
+    if(n!==UPD){UPD=n;if(!$('v-prog').hidden)renderProg();if(!$('v-log').hidden)renderLog()}}catch(e){}}
+if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(checkUpdate,500))}
 /* audio + wake lock */
 let audio=null,wake=null;
 function ensureAudio(){try{if(!audio){const C=window.AudioContext||window.webkitAudioContext;if(C)audio=new C()}if(audio&&audio.state==='suspended')audio.resume()}catch(e){}}
 function beep(f,d){if(!audio)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
 async function lock(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
 function unlock(){try{wake&&wake.release();wake=null}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(T.phase==='run')lock();tick();renderToday()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();if(T.phase==='run')lock();tick();renderToday()}});
 
 /* timer */
 let lastKey='';
@@ -561,7 +586,7 @@ function renderCtrls(){
   el.innerHTML=h;
   const active=T.phase==='run'&&!counting;
   $('plus').disabled=!active;$('minus').disabled=!(T.phase==='run'||T.phase==='pause')||T.rounds<1;
-  document.querySelectorAll('#mcard .nav button').forEach(b=>{b.disabled=T.phase!=='idle'});
+  document.querySelectorAll('#mcard .nav button').forEach(b=>{b.disabled=T.phase!=='idle'});$('runinst').disabled=T.phase!=='idle';
   document.body.classList.toggle('wo',T.phase!=='idle');
 }
 let ctrlSig='';
@@ -592,6 +617,17 @@ function renderWorkout(){
   $('mcard').innerHTML=`<div class="mtop"><span class="lbl">Workout ${fmtN(w)} of ${fmtN(TOTAL)} · ${esc(wk.phase)} · ${esc(wk.kind)}</span><div class="nav"><button data-act="prev" aria-label="Previous workout"${locked||w<=1?' disabled':''}>&#9664;</button><button data-act="next" aria-label="Skip to next workout"${locked||w>=TOTAL?' disabled':''}>&#9654;</button></div></div><div class="mlist">${moveRows(wk)}</div><p class="mnote">${wk.blurb?esc(wk.blurb)+' ':''}${esc(wk.warm)}</p>`;
 }
 
+/* barbell suggestion */
+function suggHTML(){
+  if(T.phase!=='idle'||curWk().slot!=='Barbell')return '';
+  const g=barbellSuggest(sessions,P.sg);if(!g)return '';
+  const atLimit=g.dir>0?P.off>=60:P.off<=-40;if(atLimit)return '';
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Barbell check</div><p class="note">Your last two barbell days (${g.scores.join(' and ')} rounds) felt ${g.dir>0?'easy':'heavy'}. Try ${g.dir>0?'adding':'taking off'} 5 lb on every barbell lift. This is a suggestion from your scores, not a rule. You can ignore it.</p><div class="undo" style="gap:10px"><button class="btn sm" style="flex:1" data-act="sgno">Not now</button><button class="btn sm fire" style="flex:1" data-act="sgyes">${g.dir>0?'Add 5 lb':'Take off 5 lb'}</button></div></div>`}
+function nudgeHTML(){
+  if(T.phase!=='idle'||!sessions.length||Date.now()<P.bs)return '';
+  const first=Math.min(...sessions.map(s=>s.ts>0?s.ts:parseISO(s.date).getTime()));
+  const ref=P.bk||first,days=Math.floor((Date.now()-ref)/864e5);if(days<30)return '';
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Back up your workouts</div><p class="note">${P.bk?'Your last backup was '+days+' days ago.':'You have not made a backup yet.'} iOS can clear a website's saved data, and a backup is the only way to get your history back. It takes 10 seconds: copy it and paste it into Notes.</p><div class="undo" style="gap:10px"><button class="btn sm" style="flex:1" data-act="bklater">Later</button><button class="btn sm fire" style="flex:1" data-act="bkgo">Back up now</button></div></div>`}
 /* today view */
 function renderToday(){
   renderWorkout();
@@ -599,17 +635,20 @@ function renderToday(){
   const cnt=weekCount(sessions,ws),done=set.has(iso);
   const dow=(now.getDay()+6)%7, daysLeft=7-dow-(done?1:0), need=Math.max(0,GOAL-cnt);
   let b='';
-  if(done){const s=sorted().filter(s=>s.date===iso).pop();b=`<div class="banner ok"><i></i><p>Today's workout is done: ${fmtScore(s)} rounds.<small>${cnt>=GOAL?'Weekly goal hit. Everything extra is a bonus.':need+' more to hit 5 this week.'}</small></p></div>`}
+  if(done){const s=sorted().filter(s=>s.date===iso).pop();b=`<div class="banner ok"><i></i><p>${s.run?'Today\'s run is done: '+fmtScore(s)+'.':'Today\'s workout is done: '+fmtScore(s)+' rounds.'}<small>${cnt>=GOAL?'Weekly goal hit. Everything extra is a bonus.':need+' more to hit 5 this week.'}</small></p></div>`}
   else if(need>0&&need>=daysLeft&&daysLeft>0){b=`<div class="banner warn"><i></i><p>No rest days left this week.<small>You need ${need} more session${need>1?'s':''} in ${daysLeft} day${daysLeft>1?'s':''}. Weekend days count.</small></p></div>`}
   else if(dow<5){b=`<div class="banner"><i></i><p>Today's workout is due.<small>Reminder set for 7:15 PM on weekdays. ${need} left this week.</small></p></div>`}
   else if(need>0){b=`<div class="banner"><i></i><p>Weekend make-up day.<small>${need} more to hit 5 this week. Reminder at 12:00 PM.</small></p></div>`}
   else b=`<div class="banner ok"><i></i><p>Week complete. Rest up.<small>Next reminder Monday at 7:15 PM.</small></p></div>`;
   $('banner').innerHTML=b;
+  $('sugg').innerHTML=suggHTML()+nudgeHTML();
   const L=['M','T','W','T','F','S','S'];let d='';
   for(let i=0;i<7;i++){const di=addDays(ws,i),k=isoDate(di);d+=`<div class="day${set.has(k)?' done':''}${k===iso?' today':''}${i>4?' we':''}"><u>${set.has(k)?'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>':''}</u>${L[i]}</div>`}
   $('weekcard').innerHTML=`<div class="big"><div class="lbl">This week</div><div class="num">${cnt}<em>/${GOAL}</em></div></div><div class="days">${d}</div>`;
 }
 
+const fmtMi1=x=>x.toFixed(1).replace(/\.0$/,'');
+const fmtPace=(min,mi)=>{const p=min/mi,m=Math.floor(p),sec=Math.round((p-m)*60);return sec===60?(m+1)+':00':m+':'+String(sec).padStart(2,'0')};
 /* stats view */
 function chartSVG(list){
   const items=list.slice(-14);if(!items.length)return '<p class="empty">Your rounds per workout show up here after the first one.</p>';
@@ -620,7 +659,7 @@ function chartSVG(list){
   for(const t of ticks){const y=pt+ih-(t/maxV)*ih;g+=`<line class="g" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+3}" text-anchor="end">${t}</text>`}
   const every=Math.ceil(items.length/7);
   items.forEach((s,i)=>{const h=Math.max(2,(scoreOf(s)/maxV)*ih),x=pl+i*bw+bw*.16,w=bw*.68,y=pt+ih-h,c=isCindy(s);
-    g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c?'var(--fire)':'rgba(241,237,226,.38)'}"/>`;
+    g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${s.run?'#9be58a':c?'var(--fire)':'rgba(241,237,226,.38)'}"/>`;
     g+=`<text class="v" x="${(x+w/2).toFixed(1)}" y="${(y-4).toFixed(1)}" text-anchor="middle">${fmtScore(s)}</text>`;
     if(i%every===0||i===items.length-1){const d=parseISO(s.date);g+=`<text x="${(x+w/2).toFixed(1)}" y="${H-6}" text-anchor="middle">${d.getMonth()+1}/${d.getDate()}</text>`}});
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rounds per workout, last ${items.length} sessions">${g}</svg>`}
@@ -637,6 +676,8 @@ function renderStats(){
   const list=sorted(),t=totals(list),cind=list.filter(s=>isCindy(s)&&!s.scaled),best=bestOf(cind),ws=weekStreak(list,today());
   const done=new Set(list.filter(s=>s.w>0).map(s=>s.w)).size, pct=(done/TOTAL)*100, info=wkInfo(P.next);
   const lbs=lbTotal(t,P.bw), cmp=compare(lbs), big=list.reduce((m,s)=>Math.max(m,lbTotal(s.t||{},P.bw)),0), avg=t.sessions?lbs/t.sessions:0;
+  const wkSet=new Set([0,1,2,3,4,5,6].map(i=>isoDate(addDays(weekStart(today()),i))));
+  const wkMi=list.filter(s=>wkSet.has(s.date)).reduce((m,s)=>m+((s.t&&s.t.run)||0),0)/MI, longest=list.reduce((m,s)=>Math.max(m,s.run?s.mi:0),0);
   const plural=(n,c)=>n>1?fmtN(n)+' '+c[2]:c[0];
   const cmpLine=lbs<=0?'Log a workout to start the count.':(cmp.prev?'About '+plural(cmp.count,cmp.prev)+'. ':'')+(cmp.next?'Next: '+cmp.next[0]+' at '+fmtN(cmp.next[1])+' lb.':'');
   $('v-stats').innerHTML=`
@@ -644,14 +685,16 @@ function renderStats(){
    <div class="card slim"><div class="sec">Program<span>Year ${info.year} · ${info.phase}</span></div><div class="bar2" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div><p class="note" style="margin-top:8px">${fmtN(done)} of ${fmtN(TOTAL)} workouts done. Next up is week ${info.week} of ${WEEKS}.</p></div>
    <div class="card lifetime lbs"><div class="num" data-count="${lbs}">${fmtN(lbs)}</div><div class="meta"><b>Pounds moved</b><span>${(lbs/2000).toFixed(lbs<20000?2:1)} tons</span></div><div class="prog" aria-hidden="true"><i style="width:${cmp.pct.toFixed(1)}%"></i></div><span class="note" style="grid-column:1/-1">${cmpLine}</span><span class="note" style="grid-column:1/-1">${P.bw>0?'Includes an estimate for your bodyweight on pull-ups, push-ups and squats.':'Weights only. Enter your bodyweight on the Program tab to count pull-ups, push-ups and squats too.'}</span></div>
    <div class="trio">${tile('pull','Pull-ups',t.pull)}${tile('push','Push-ups',t.push)}${tile('squat','Squats',t.squat)}</div>
-   <div class="card"><div class="sec">Rounds per workout<span>Cindy in orange</span></div>${chartSVG(list)}</div>
+   <div class="card"><div class="sec">Rounds per workout<span>Cindy orange, runs green</span></div>${chartSVG(list)}</div>
    <div class="kpis">
     <div class="card kpi pr"><span class="lbl">Cindy best</span><div class="num">${best?fmtScore(best):'0'}</div><small>${best?fmtDate(best.date):'Retested monthly'}</small></div>
     <div class="card kpi"><span class="lbl">Week streak</span><div class="num">${ws}</div><small>Weeks at ${GOAL}/${GOAL} in a row</small></div>
-    <div class="card kpi"><span class="lbl">Miles run</span><div class="num">${(t.run/1609.34).toFixed(1)}</div><small>From run workouts</small></div>
+    <div class="card kpi"><span class="lbl">Miles run</span><div class="num">${(t.run/1609.34).toFixed(1)}</div><small>From your runs</small></div>
     <div class="card kpi"><span class="lbl">Total reps</span><div class="num" data-count="${t.reps}">${fmtN(t.reps)}</div><small>All movements</small></div>
     <div class="card kpi"><span class="lbl">Biggest workout</span><div class="num">${fmtK(big)}</div><small>Pounds moved</small></div>
     <div class="card kpi"><span class="lbl">Average workout</span><div class="num">${fmtK(avg)}</div><small>Pounds moved</small></div>
+    <div class="card kpi"><span class="lbl">Miles this week</span><div class="num">${fmtMi1(wkMi)}</div><small>${P.mg>0?(wkMi>=P.mg?'Goal of '+P.mg+' mi hit':'Goal: '+P.mg+' mi'):'Set a goal on Program'}</small></div>
+    <div class="card kpi"><span class="lbl">Longest run</span><div class="num">${fmtMi1(longest)}</div><small>Miles, one run</small></div>
    </div>
    <div class="card"><div class="sec">Last 8 weeks<span>Mon to Sun</span></div><div class="weeks">${weeksHTML()}</div></div>`;
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('#v-stats [data-count]').forEach(el=>{const to=+el.dataset.count;if(!to)return;const t0=performance.now();const f=n=>{const p=Math.min(1,(n-t0)/700);el.textContent=(el.dataset.k?fmtK:fmtN)(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})
@@ -661,13 +704,13 @@ function renderStats(){
 function renderProg(){
   const wkNo=clamp(PV.week,1,WEEKS),first=(wkNo-1)*PER_WEEK+1,info=wkInfo(first);
   const doneBy=new Map();for(const s of sorted())if(s.w>0)doneBy.set(s.w,s);
-  const kind=info.testWeek?'Test week':info.deload?'Lighter week + Cindy':'Build week';
+  const kind=info.deload?'Lighter week + Cindy':'Build week';
   const pills=YEARS.map((n,i)=>`<button class="pill" data-act="year" data-y="${i+1}" aria-pressed="${info.year===i+1}"><b>Y${i+1}</b>${n}</button>`).join('');
   let cards='';
   for(let d=0;d<PER_WEEK;d++){
     const w=first+d,wk=wkFor(w,P.off),s=doneBy.get(w),isNext=w===P.next;
     const lis=wk.moves.map(m=>`<li class="${cls(m)}"><i></i><span>${m.u==='m'?m.reps+' m ':m.reps+' '}${esc(m.name)}${m.lb?' @ '+m.lb+' lb':''}</span></li>`).join('');
-    cards+=`<div class="card pw${isNext?' next':''}"><div class="ph"><span class="lbl">Day ${d+1} · ${esc(wk.slot)}</span>${s?`<span class="tag ok">Done ${fmtScore(s)}</span>`:isNext?'<span class="tag now">Up next</span>':''}</div><h3>${esc(wk.title)}</h3><ul>${lis}</ul>${isNext?'':`<button class="btn sm" style="align-self:flex-start;margin-top:6px" data-act="pick" data-w="${w}"${T.phase!=='idle'?' disabled':''}>Do this next</button>`}</div>`}
+    cards+=`<div class="card pw${isNext?' next':''}"><div class="ph"><span class="lbl">Day ${d+1} · ${esc(wk.slot)}</span>${s?`<span class="tag ok">Done ${fmtScore(s)}</span>`:isNext?'<span class="tag now">Up next</span>':P.sk.includes(w)?'<span class="tag">Skipped</span>':''}</div><h3>${esc(wk.title)}</h3><ul>${lis}</ul>${isNext?'':`<button class="btn sm" style="align-self:flex-start;margin-top:6px" data-act="pick" data-w="${w}"${T.phase!=='idle'?' disabled':''}>Do this next</button>`}</div>`}
   $('v-prog').innerHTML=`
    <div class="head"><div><h1>Program</h1></div><p class="sub">${WEEKS} weeks · ${fmtN(TOTAL)} workouts<br>5 days a week</p></div>
    <div class="pills">${pills}</div>
@@ -676,18 +719,19 @@ function renderProg(){
    ${cards}
    <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Loads and bodyweight</div><p class="note">All barbell weights shift by this amount. Use it if the listed weights feel too heavy or too light. Dumbbell and kettlebell work stays at the weights you have.</p>
     <div class="step"><div class="t"><b>Barbell adjust</b><span>Pounds, in steps of 5</span></div><div class="stp"><button data-act="off" data-d="-5" aria-label="Lighter">&minus;</button><span class="num" style="min-width:74px;font-size:38px">${P.off>0?'+':''}${P.off}</span><button data-act="off" data-d="5" aria-label="Heavier">+</button></div></div>
+    <div class="step"><div class="t"><b>Weekly mile goal</b><span>Optional. Shows on the Dashboard.</span></div><div class="stp"><button data-act="mg" data-d="-1" aria-label="Lower mile goal">&minus;</button><span class="num" style="min-width:74px;font-size:${P.mg?38:26}px">${P.mg||'Off'}</span><button data-act="mg" data-d="1" aria-label="Raise mile goal">+</button></div></div>
     <div class="step"><div class="t"><b>Your bodyweight</b><span>Optional. Adds pull-ups, push-ups and squats to pounds moved. Stays on this phone.</span></div><div class="stp"><button data-act="bw" data-d="-5" aria-label="Lower bodyweight">&minus;</button><span class="num" style="min-width:74px;font-size:${P.bw?38:26}px">${P.bw||'Off'}</span><button data-act="bw" data-d="5" aria-label="Raise bodyweight">+</button></div></div></div>
-   <p class="note">Every 4th week is lighter and starts with a Cindy retest, about once a month. Every 12th week also has a 400 m lap run test.</p>`;
+   <p class="note">Every 4th week is lighter and starts with a Cindy retest, about once a month. Want to run instead? Tap Run instead on the Workout tab. Your program waits for you, so the skipped workout is still next.</p>${verHTML()}`;
 }
 
 /* history view */
 function renderLog(){
   const list=sorted().slice().reverse(),cind=sorted().filter(s=>isCindy(s)&&!s.scaled),best=bestOf(cind);
-  let rows=list.map(s=>{const wk=wkFor(s.w),x=s.t||{};const bits=[];if(x.pull)bits.push(fmtN(x.pull)+' pull-ups');if(x.push)bits.push(fmtN(x.push)+' push-ups');if(x.squat)bits.push(fmtN(x.squat)+' squats');if(x.run)bits.push((x.run/1609.34).toFixed(1)+' mi run');const lbx=lbTotal(x,P.bw);if(lbx>0)bits.push(fmtN(lbx)+' lb moved');
+  let rows=list.map(s=>{if(s.run){const pace=s.min>0?' · '+fmtPace(s.min,s.mi)+' /mi':'';return `<button class="row" data-act="edit" data-id="${s.id}"><div class="num" style="font-size:30px">${fmtMi(s.mi)}</div><div><b>${fmtDate(s.date)} · Run</b><span>${fmtMi(s.mi)} mi${s.min>0?' in '+s.min+' min':''}${pace}</span></div><div></div></button>`}const wk=wkFor(s.w),x=s.t||{};const bits=[];if(x.pull)bits.push(fmtN(x.pull)+' pull-ups');if(x.push)bits.push(fmtN(x.push)+' push-ups');if(x.squat)bits.push(fmtN(x.squat)+' squats');if(x.run)bits.push((x.run/1609.34).toFixed(1)+' mi run');const lbx=lbTotal(x,P.bw);if(lbx>0)bits.push(fmtN(lbx)+' lb moved');
     return `<button class="row" data-act="edit" data-id="${s.id}"><div class="num">${fmtScore(s)}</div><div><b>${fmtDate(s.date)} · ${esc(wk.title)}</b><span>${bits.join(', ')||'No reps logged'}</span></div><div>${s===best?'<span class="tag pr">Cindy best</span>':s.scaled?'<span class="tag">Scaled</span>':''}</div></button>`}).join('');
   if(!rows)rows='<p class="empty">No workouts yet. Finish a timed workout, or tap Log a past workout on the Workout tab.</p>';
   $('v-log').innerHTML=`<div class="head"><div><h1>History</h1></div><p class="sub">Tap a workout to edit<br>or delete it</p></div><div class="list">${rows}</div>
-   <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Backup</div><p class="note">${storageOK?'Your data is saved on this phone only. Copy a backup now and then, in case iOS clears website storage.':'This browser is blocking storage, so workouts will not be kept after you close the page.'}</p><div class="acts"><button class="btn" data-act="export">Copy backup</button><button class="btn" data-act="import">Restore</button></div></div>`}
+   <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Backup</div><p class="note">${storageOK?'Your data is saved on this phone only. Copy a backup now and then, in case iOS clears website storage.':'This browser is blocking storage, so workouts will not be kept after you close the page.'}</p><div class="acts"><button class="btn" data-act="export">Copy backup</button><button class="btn" data-act="import">Restore</button></div></div>${verHTML()}`}
 
 /* tabs */
 function show(tab){
@@ -700,6 +744,7 @@ function show(tab){
 /* sheet */
 let S=null;
 function openSheet(mode,data){
+  if(mode==='run'||(mode==='edit'&&data.run)){S={mode:mode==='run'?'run':'editrun',id:data.id||null,run:1,mi:data.mi||3,min:data.min||0,date:data.date||isoDate(today()),armDel:false,w:0,rounds:0,part:[]};drawRun();$('scrim').classList.add('on');return}
   S={mode,id:data.id||null,w:data.w>0?data.w:0,rounds:data.rounds||0,part:(data.part||[]).slice(),scaled:!!data.scaled,date:data.date||isoDate(today()),armDel:false};
   if(mode==='manual')S.w=P.next;
   drawSheet();$('scrim').classList.add('on')}
@@ -721,6 +766,22 @@ function drawSheet(){
    <div class="acts"><button class="btn fire" data-act="save">Save</button></div>
    ${S.mode==='edit'?`<button class="btn danger" data-act="del" id="s-del">Delete workout</button>`:''}
    ${S.mode==='new'?'<button class="btn" data-act="discard">Discard this run</button>':'<button class="btn" data-act="close">Cancel</button>'}`}
+function drawRun(){
+  const e=S.mode==='editrun';
+  $('sheet').innerHTML=`<h2 id="sheettitle">${e?'Edit run':'Run instead'}</h2><p class="sub2">${e?'Change your run':'Replaces today\'s workout. Your program waits, so the workout you skipped is still next.'}</p>
+   <label class="step"><span class="t"><b>Date</b></span><input class="field" style="max-width:190px" type="date" id="f-date" value="${S.date}" max="${isoDate(today())}"></label>
+   <div class="step"><div class="t"><b>Miles</b><span>Steps of 0.25</span></div><div class="stp"><button data-act="mi" data-d="-0.25" aria-label="Fewer miles">&minus;</button><span class="num" id="r-mi" style="min-width:84px">${fmtMi(S.mi)}</span><button data-act="mi" data-d="0.25" aria-label="More miles">+</button></div></div>
+   <div class="step"><div class="t"><b>Time (optional)</b><span id="r-pace">${paceTxt()}</span></div><div class="stp"><button data-act="rmin" data-d="-1" aria-label="Fewer minutes">&minus;</button><span class="num" id="r-min" style="min-width:84px">${S.min||'--'}</span><button data-act="rmin" data-d="1" aria-label="More minutes">+</button></div></div>
+   <div class="acts"><button class="btn fire" data-act="saverun">Save run</button></div>
+   ${e?'<button class="btn danger" data-act="del" id="s-del">Delete run</button>':''}
+   <button class="btn" data-act="close">Cancel</button>`}
+const paceTxt=()=>S.min>0?fmtPace(S.min,S.mi)+' per mile':'Minutes, for pace';
+function refreshRun(){$('r-mi').textContent=fmtMi(S.mi);$('r-min').textContent=S.min||'--';$('r-pace').textContent=paceTxt()}
+function commitRun(){
+  const dEl=$('f-date');const date=dEl&&dEl.value&&/^\d{4}-\d{2}-\d{2}$/.test(dEl.value)?dEl.value:S.date;
+  if(S.mode==='editrun'){const i=sessions.findIndex(x=>x.id===S.id);const ns=buildRun({id:S.id,date,mi:S.mi,min:S.min,ts:i>=0?sessions[i].ts:Date.now()});if(i>=0)sessions[i]=ns;else sessions.push(ns);toast('Run updated')}
+  else{const ns=buildRun({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),date,mi:S.mi,min:S.min,ts:Date.now()});sessions.push(ns);toast('Saved run: '+fmtMi(ns.mi)+' mi')}
+  saveS();closeSheet();refreshAll()}
 function refreshSheet(){$('s-rounds').textContent=S.rounds;sWk().moves.forEach((m,i)=>{const e=$('p-'+i);if(e)e.textContent=S.part[i]||0});$('s-prev').innerHTML=prev()}
 function commit(){
   const dEl=$('f-date');const date=dEl&&dEl.value&&/^\d{4}-\d{2}-\d{2}$/.test(dEl.value)?dEl.value:S.date;
@@ -730,7 +791,7 @@ function commit(){
   else{ns=buildSession({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),date,w:S.w,off:P.off,rounds:S.rounds,part:S.part,scaled:S.scaled,ts:Date.now()});sessions.push(ns)}
   saveS();
   const wasNew=S.mode==='new',mode=S.mode,w=S.w;
-  if(mode!=='edit'&&w>0){P.next=clamp(w+1,1,TOTAL);saveP()}
+  if(mode!=='edit'&&w>0){P.sk=P.sk.filter(x=>x!==w);P.next=clamp(w+1,1,TOTAL);saveP()}
   const isPR=mode!=='edit'&&isCindy(ns)&&!ns.scaled&&bestBefore&&scoreOf(ns)>scoreOf(bestBefore);
   const msg=mode==='edit'?'Workout updated':isPR?'New Cindy best: '+fmtScore(ns)+' rounds':'Saved: '+fmtScore(ns)+' rounds';
   if(wasNew)cancelTimer();closeSheet();toast(msg);refreshAll()}
@@ -738,12 +799,13 @@ function refreshAll(){renderToday();if(!$('v-stats').hidden)renderStats();if(!$(
 
 /* backup */
 function openBackup(kind){
-  const json=JSON.stringify({app:'cindy',v:2,next:P.next,off:P.off,bw:P.bw,sessions:sorted()});
+  const json=JSON.stringify({app:'cindy',v:2,next:P.next,off:P.off,bw:P.bw,mg:P.mg,sg:P.sg,sk:P.sk,sessions:sorted()});
   S={mode:'backup'};
   $('sheet').innerHTML=kind==='export'?`<h2 id="sheettitle">Backup</h2><p class="note">Copy this and paste it somewhere safe, like Notes. Restore brings it back.</p><textarea class="field" id="bk" readonly>${json.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea><button class="btn fire" data-act="copybk">Copy to clipboard</button><button class="btn" data-act="close">Close</button>`
    :`<h2 id="sheettitle">Restore</h2><p class="note">Paste a backup. This replaces the workouts on this phone.</p><textarea class="field" id="bk" placeholder="Paste backup here"></textarea><button class="btn fire" data-act="doimport">Restore workouts</button><button class="btn" data-act="close">Cancel</button>`;
   $('scrim').classList.add('on');if(kind==='export')setTimeout(()=>{try{const t=$('bk');t.focus();t.select()}catch(e){}},50)}
 
+let skArm=false,skT;
 /* events */
 document.addEventListener('pointerdown',ensureAudio,{once:true,passive:true});
 document.addEventListener('click',async e=>{
@@ -756,6 +818,17 @@ document.addEventListener('click',async e=>{
    case 'prev':if(T.phase==='idle'){P.next=clamp(P.next-1,1,TOTAL);saveP();T.w=P.next;saveT();renderToday()}break;
    case 'next':if(T.phase==='idle'){P.next=clamp(P.next+1,1,TOTAL);saveP();T.w=P.next;saveT();renderToday()}break;
    case 'manual':openSheet('manual',{rounds:0});break;
+   case 'sgyes':case 'sgno':{const g=barbellSuggest(sessions,P.sg);if(g){if(a==='sgyes'){P.off=clamp(P.off+5*g.dir,-40,60);toast('Barbell now '+(P.off>0?'+':'')+P.off+' lb')}P.sg=g.ts;saveP();renderToday()}break}
+   case 'mg':P.mg=clamp(P.mg+(+b.dataset.d),0,100);saveP();renderProg();break;
+   case 'bkgo':openBackup('export');break;
+   case 'bklater':P.bs=Date.now()+7*864e5;saveP();renderToday();break;
+   case 'skip':{if(T.phase!=='idle')break;if(!skArm){skArm=true;b.textContent='Tap again to skip';clearTimeout(skT);skT=setTimeout(()=>{skArm=false;b.textContent='Skip this workout'},4000);break}
+     skArm=false;clearTimeout(skT);if(!P.sk.includes(P.next))P.sk.push(P.next);P.next=clamp(P.next+1,1,TOTAL);T.w=P.next;saveP();saveT();toast('Skipped. On to the next workout');renderToday();b.textContent='Skip this workout';break}
+   case 'reload':if(T.phase==='idle')location.reload();break;
+   case 'runinst':if(T.phase==='idle')openSheet('run',{});break;
+   case 'mi':S.mi=clamp(Math.round((S.mi+(+b.dataset.d))*4)/4,0.25,100);refreshRun();break;
+   case 'rmin':S.min=clamp((S.min||0)+(+b.dataset.d),0,999);refreshRun();break;
+   case 'saverun':commitRun();break;
    case 'edit':{const s=sessions.find(x=>x.id===b.dataset.id);if(s)openSheet('edit',s);break}
    case 'step':S.rounds=clamp(S.rounds+(+b.dataset.d),0,99);refreshSheet();break;
    case 'pstep':{const i=+b.dataset.i;S.part[i]=clamp((S.part[i]||0)+(+b.dataset.d),0,partMax(i));refreshSheet();break}
@@ -771,18 +844,18 @@ document.addEventListener('click',async e=>{
    case 'off':P.off=clamp(P.off+(+b.dataset.d),-40,60);saveP();renderProg();break;
    case 'bw':{const d=+b.dataset.d;if(P.bw===0)P.bw=d>0?160:0;else{P.bw=P.bw+d;if(P.bw<100)P.bw=0;P.bw=clamp(P.bw,0,500)}saveP();renderProg();break}
    case 'export':openBackup('export');break;case 'import':openBackup('import');break;
-   case 'copybk':try{await navigator.clipboard.writeText($('bk').value);toast('Backup copied')}catch(err){try{$('bk').select();toast('Select all and copy')}catch(e2){}}break;
-   case 'doimport':{let ok=null,nx=null,of=null,bwv=null;try{const o=JSON.parse($('bk').value);ok=cleanSessions(Array.isArray(o)?o:o.sessions);if(o&&!Array.isArray(o)){nx=+o.next;of=+o.off;bwv=+o.bw}}catch(err){}
+   case 'copybk':try{await navigator.clipboard.writeText($('bk').value);P.bk=Date.now();saveP();toast('Backup copied')}catch(err){try{$('bk').select();P.bk=Date.now();saveP();toast('Select all and copy')}catch(e2){}}refreshAll();break;
+   case 'doimport':{let ok=null,nx=null,of=null,bwv=null,mgv=null,skv=null;try{const o=JSON.parse($('bk').value);ok=cleanSessions(Array.isArray(o)?o:o.sessions);if(o&&!Array.isArray(o)){nx=+o.next;of=+o.off;bwv=+o.bw;mgv=+o.mg;skv=o.sk}}catch(err){}
      if(ok===null){toast('That backup could not be read');break}sessions=ok;saveS();
      if(nx>=1&&nx<=TOTAL){P.next=Math.floor(nx)}else{P.next=clamp(Math.max(0,...ok.map(s=>s.w))+1,1,TOTAL)}
-     if(of===of&&of!==null)P.off=clamp(Math.round(of/5)*5,-40,60);if(bwv===bwv&&bwv!==null)P.bw=clamp(Math.round(bwv/5)*5,0,500);saveP();T.w=P.next;saveT();closeSheet();toast('Restored '+ok.length+' workouts');refreshAll();break}
+     if(of===of&&of!==null)P.off=clamp(Math.round(of/5)*5,-40,60);if(bwv===bwv&&bwv!==null)P.bw=clamp(Math.round(bwv/5)*5,0,500);if(mgv===mgv&&mgv!==null)P.mg=clamp(Math.round(mgv),0,100);P.sk=cleanSk(skv);saveP();T.w=P.next;saveT();closeSheet();toast('Restored '+ok.length+' workouts');refreshAll();break}
   }});
 $('scrim').addEventListener('click',e=>{if(e.target.id==='scrim'&&S&&S.mode!=='new')closeSheet()});
 
 /* offline support */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 
-load();if(T.phase==='idle')T.w=P.next;renderRounds();renderToday();renderCtrls();tick();
+load();checkUpdate();if(T.phase==='idle')T.w=P.next;renderRounds();renderToday();renderCtrls();tick();
 if(T.phase==='done')openSheet('new',{w:T.w,rounds:T.rounds});
 else if(T.phase==='run'&&timerView(T,Date.now()).over)finishTimer();
 })();

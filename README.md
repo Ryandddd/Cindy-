@@ -2,8 +2,11 @@
 
 A 20-minute AMRAP timer and round counter with a built-in 4-year program: 5 workouts a week, 208 weeks,
 1,040 workouts. Every workout is a 20-minute AMRAP in the same round format as Cindy. The week rotates through
-Pull, Barbell, Run, DB + KB and Mix days. Every 4th week is lighter and starts with a Cindy retest (about once a month), and every 12th week
-also has a 400 m lap run test. Also tracks your weekly 5-day goal, streaks, and lifetime pull-ups, push-ups, squats, miles run and total pounds moved.
+Pull, Barbell, Burner, DB + KB and Mix days (no running days). Every 4th week is lighter and starts with a Cindy retest (about once a month).
+Want to run instead on any day? Tap "Run instead of this workout", enter miles (and minutes for pace), and save. The run counts toward your 5 days and your miles, and your program waits so the skipped workout is still next. Also tracks your weekly 5-day goal, streaks, and lifetime pull-ups, push-ups, squats, miles run and total pounds moved.
+On barbell days, if your last two scores both felt easy or heavy, the app suggests adding or removing 5 lb (you can ignore it). The Dashboard shows miles this week, your longest run, and an optional weekly mile goal set on the Program tab.
+Can't train? Tap "Skip this workout" (twice, to confirm) to move on without logging a session. After 30 days without a backup, the app reminds you to copy one from the History tab.
+The Program and History tabs show the app version at the bottom. If a newer version has downloaded in the background, it shows a "Reload to update" button.
 Works offline once installed.
 
 ## Put it online with GitHub Pages (free)
@@ -25,7 +28,7 @@ Works offline once installed.
 ## Updating later
 
 Upload the changed files again (Add file > Upload files overwrites files with the same name).
-Change `CACHE = 'twenty-v7'` in sw.js to `twenty-v8` (then v8, and so on) so phones download the new version.
+The version number is set in one place (the `VERSION` file used to build the app), so you never have to edit it by hand. Just upload the new files.
 On the iPhone, close the app completely and open it twice to pick up an update.
 
 ## Your data
