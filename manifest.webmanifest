@@ -1,7 +1,7 @@
 {
-  "name": "Cindy workout tracker",
-  "short_name": "Cindy",
-  "description": "20-minute Cindy AMRAP timer, round counter and lifetime rep dashboard.",
+  "name": "Twenty",
+  "short_name": "Twenty",
+  "description": "A 20-minute workout every day for four years: timer, round counter, program and lifetime dashboard.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
