@@ -441,7 +441,7 @@ function cindyWorkout(w,info,kind){
 const CINDY_DEF=cindyWorkout(0,{w:0,week:0,day:0,year:0,wkInBlock:0,weekInYear:0,deload:false,testWeek:false,phase:''},'Benchmark');
 function getWorkout(w,off){
   const info=wkInfo(w);w=info.w;off=off||0;
-  if(info.day===0&&(info.week===1||info.testWeek))return cindyWorkout(w,info,info.week===1?'Baseline':'Test');
+  if(info.day===0&&(info.week===1||info.deload))return cindyWorkout(w,info,info.week===1?'Baseline':'Monthly test');
   if(info.day===2&&info.testWeek)
     return Object.assign({},info,{title:'Engine test: 400 m laps',slot:SLOTS[2].k,kind:'Test',cindy:false,
       blurb:'Run as many 400 m laps as you can in 20 minutes. Each lap is one round.',warm:SLOTS[2].warm,moves:[mkMove('run',400)]});
@@ -646,7 +646,7 @@ function renderStats(){
    <div class="trio">${tile('pull','Pull-ups',t.pull)}${tile('push','Push-ups',t.push)}${tile('squat','Squats',t.squat)}</div>
    <div class="card"><div class="sec">Rounds per workout<span>Cindy in orange</span></div>${chartSVG(list)}</div>
    <div class="kpis">
-    <div class="card kpi pr"><span class="lbl">Cindy best</span><div class="num">${best?fmtScore(best):'0'}</div><small>${best?fmtDate(best.date):'Retested every 12 weeks'}</small></div>
+    <div class="card kpi pr"><span class="lbl">Cindy best</span><div class="num">${best?fmtScore(best):'0'}</div><small>${best?fmtDate(best.date):'Retested monthly'}</small></div>
     <div class="card kpi"><span class="lbl">Week streak</span><div class="num">${ws}</div><small>Weeks at ${GOAL}/${GOAL} in a row</small></div>
     <div class="card kpi"><span class="lbl">Miles run</span><div class="num">${(t.run/1609.34).toFixed(1)}</div><small>From run workouts</small></div>
     <div class="card kpi"><span class="lbl">Total reps</span><div class="num" data-count="${t.reps}">${fmtN(t.reps)}</div><small>All movements</small></div>
@@ -661,7 +661,7 @@ function renderStats(){
 function renderProg(){
   const wkNo=clamp(PV.week,1,WEEKS),first=(wkNo-1)*PER_WEEK+1,info=wkInfo(first);
   const doneBy=new Map();for(const s of sorted())if(s.w>0)doneBy.set(s.w,s);
-  const kind=info.testWeek?'Test week':info.deload?'Lighter week':'Build week';
+  const kind=info.testWeek?'Test week':info.deload?'Lighter week + Cindy':'Build week';
   const pills=YEARS.map((n,i)=>`<button class="pill" data-act="year" data-y="${i+1}" aria-pressed="${info.year===i+1}"><b>Y${i+1}</b>${n}</button>`).join('');
   let cards='';
   for(let d=0;d<PER_WEEK;d++){
@@ -677,7 +677,7 @@ function renderProg(){
    <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec">Loads and bodyweight</div><p class="note">All barbell weights shift by this amount. Use it if the listed weights feel too heavy or too light. Dumbbell and kettlebell work stays at the weights you have.</p>
     <div class="step"><div class="t"><b>Barbell adjust</b><span>Pounds, in steps of 5</span></div><div class="stp"><button data-act="off" data-d="-5" aria-label="Lighter">&minus;</button><span class="num" style="min-width:74px;font-size:38px">${P.off>0?'+':''}${P.off}</span><button data-act="off" data-d="5" aria-label="Heavier">+</button></div></div>
     <div class="step"><div class="t"><b>Your bodyweight</b><span>Optional. Adds pull-ups, push-ups and squats to pounds moved. Stays on this phone.</span></div><div class="stp"><button data-act="bw" data-d="-5" aria-label="Lower bodyweight">&minus;</button><span class="num" style="min-width:74px;font-size:${P.bw?38:26}px">${P.bw||'Off'}</span><button data-act="bw" data-d="5" aria-label="Raise bodyweight">+</button></div></div></div>
-   <p class="note">Every 4th week is lighter. Every 12th week has a Cindy retest and a 400 m lap run test.</p>`;
+   <p class="note">Every 4th week is lighter and starts with a Cindy retest, about once a month. Every 12th week also has a 400 m lap run test.</p>`;
 }
 
 /* history view */

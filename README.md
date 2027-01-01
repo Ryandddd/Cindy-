@@ -2,8 +2,8 @@
 
 A 20-minute AMRAP timer and round counter with a built-in 4-year program: 5 workouts a week, 208 weeks,
 1,040 workouts. Every workout is a 20-minute AMRAP in the same round format as Cindy. The week rotates through
-Pull, Barbell, Run, DB + KB and Mix days. Every 4th week is lighter, and every 12th week has a Cindy retest and a
-400 m lap run test. Also tracks your weekly 5-day goal, streaks, and lifetime pull-ups, push-ups, squats, miles run and total pounds moved.
+Pull, Barbell, Run, DB + KB and Mix days. Every 4th week is lighter and starts with a Cindy retest (about once a month), and every 12th week
+also has a 400 m lap run test. Also tracks your weekly 5-day goal, streaks, and lifetime pull-ups, push-ups, squats, miles run and total pounds moved.
 Works offline once installed.
 
 ## Put it online with GitHub Pages (free)
@@ -25,7 +25,7 @@ Works offline once installed.
 ## Updating later
 
 Upload the changed files again (Add file > Upload files overwrites files with the same name).
-Change `CACHE = 'twenty-v6'` in sw.js to `twenty-v7` (then v8, and so on) so phones download the new version.
+Change `CACHE = 'twenty-v7'` in sw.js to `twenty-v8` (then v8, and so on) so phones download the new version.
 On the iPhone, close the app completely and open it twice to pick up an update.
 
 ## Your data
