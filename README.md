@@ -6,7 +6,8 @@ Pull, Barbell, Burner, DB + KB and Mix days (no running days). Every 4th week is
 Want to run instead on any day? Tap "Run instead of this workout", enter miles (and minutes for pace), and save. The run counts toward your 5 days and your miles, and your program waits so the skipped workout is still next. Also tracks your weekly 5-day goal, streaks, and lifetime pull-ups, push-ups, squats, miles run and total pounds moved.
 On barbell days, if your last two scores both felt easy or heavy, the app suggests adding or removing 5 lb (you can ignore it). The Dashboard shows miles this week, your longest run, and an optional weekly mile goal set on the Program tab.
 Can't train? Tap "Skip this workout" (twice, to confirm) to move on without logging a session. After 30 days without a backup, the app reminds you to copy one from the History tab.
-The Program and History tabs show the app version at the bottom. If a newer version has downloaded in the background, it shows a "Reload to update" button.
+The Program and Progress tabs show the app version at the bottom. If a newer version has downloaded in the background, it shows a "Reload to update" button.
+The Progress tab shows your personal records (best Cindy, longest run, fastest pace and more), milestone badges, and every past workout. Tap a workout to open a card you can screenshot or share. Tap the card once to hide its buttons for a clean screenshot. You'll also see a message when a workout sets a record or earns a badge.
 Works offline once installed.
 
 ## Put it online with GitHub Pages (free)
@@ -33,6 +34,6 @@ On the iPhone, close the app completely and open it twice to pick up an update.
 
 ## Your data
 
-Workouts are saved only in your phone's browser storage. Use History > Copy backup now and then.
+Workouts are saved only in your phone's browser storage. Use Progress > Copy backup now and then.
 This page has its own storage, so workouts logged in any earlier version of the tracker do not carry over.
 Use Copy backup there and Restore here if you want to bring them across.
